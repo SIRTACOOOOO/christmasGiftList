@@ -178,7 +178,7 @@ dialog label{display:block;margin:12px 0 4px;font-weight:500;font-size:.92rem}
 .bl input{width:auto;accent-color:var(--pine)}
 .over{color:var(--berry)}
 @media (prefers-reduced-motion:reduce){#chat,#chat.open{transition:none}}
-@media print{#chat,#chatBtn,.badge{display:none!important}}
+@media print{#chat,#chatBtn,.badge,#sv-note,#sv-actions{display:none!important}}
 dialog h3{margin:18px 0 6px;font-size:1rem}
 .rank{display:inline-block;min-width:1.6em;font-weight:700;color:var(--mute)}
 .mv{display:inline-flex;gap:2px;margin-right:6px;vertical-align:middle}
@@ -223,6 +223,19 @@ details.dd>.ddbody>p:first-child{margin-top:0}
 .pv-join::before,.pv-join::after{content:"";flex:1;height:1px;background:var(--line)}
 .pv-pname{margin:10px 0 2px;font:500 1.05rem var(--display)}
 .fh{font:500 1.05rem var(--display);margin:14px 0 0}
+.svp{display:flex;gap:10px;align-items:flex-start;margin:2px 0;cursor:pointer}
+.svp .chk{margin-top:3px}
+.exopts{border:1px solid var(--line);border-radius:10px;margin:12px 0;padding:6px 12px 10px}
+.exopts legend{padding:0 6px;font-weight:600}
+.exopts label{display:flex;gap:10px;align-items:flex-start;margin:8px 0}
+.exopts input{width:auto;margin-top:4px}
+body.sview .top,body.sview .bar,body.sview .bar2,body.sview #people,body.sview #phead,body.sview #gsel,body.sview #psearch,body.sview .countdown{display:none!important}
+#sv-note{margin:0 0 12px}
+#sv-actions{margin:16px 0 0}
+#sh-list li{grid-template-columns:1fr auto;align-items:center}
+#sh-list .dim{opacity:.6}
+#sh-new{white-space:normal}
+#sh-new input{width:100%;margin:6px 0}
 .fpart{border-top:1px solid var(--line);margin-top:14px}
 .fhrow{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .fjoin{font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--mute);font-size:.8rem;margin:10px 0 0}
@@ -303,8 +316,10 @@ li.prow .pact{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
     <button class="btn primary" id="add">Add gift</button>
   </div>
   <div class="bar2"><label class="sr" for="sort">Sort by</label><select id="sort"><option value="priority">Sort: my order (top picks first)</option><option value="added">Sort: order added</option><option value="store">Sort: website / store</option><option value="name">Sort: name A to Z</option><option value="low">Sort: price, low to high</option><option value="high">Sort: price, high to low</option></select><button type="button" class="btn" id="arrange" hidden>Arrange my list</button><label class="chkl"><input type="checkbox" id="boughtLast"> Move bought gifts to the bottom</label></div>
-    <ul id="list"></ul>
+    <p class="note" id="sv-note" hidden></p>
+  <ul id="list"></ul>
   <p class="empty" id="empty" hidden></p>
+  <div class="row" id="sv-actions" hidden><button type="button" class="btn" id="sv-print">Print / save as PDF</button><a class="btn" id="sv-app" href="./" style="text-decoration:none">Open the app</a></div>
   </div>
 </main>
 <div id="scrim" hidden></div>
@@ -383,6 +398,16 @@ li.prow .pact{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
     </div>
   </form>
 </dialog>
+<dialog id="exdlg">
+  <h2 id="ex-title">Export list</h2>
+  <p class="note" id="ex-note"></p>
+  <fieldset class="exopts"><legend>Gifts that are already bought</legend>
+    <label><input type="radio" name="ex-bought" value="cross" checked><span><b>Cross them off</b><br><small>The name is struck through and a Bought column says Yes (or Partly).</small></span></label>
+    <label><input type="radio" name="ex-bought" value="leave"><span><b>Leave them out</b><br><small>Only the gifts still to buy.</small></span></label>
+    <label><input type="radio" name="ex-bought" value="show"><span><b>Show them like the others</b><br><small>No strike-through; the Bought column still says Yes.</small></span></label>
+  </fieldset>
+  <div class="row"><button type="button" class="btn primary" id="ex-go">Export CSV</button><button type="button" class="btn" id="ex-cancel">Cancel</button></div>
+</dialog>
 <dialog id="setdlg">
   <h2>Settings</h2>
   <details class="dd" id="dd-io"><summary>Import, export and print</summary><div class="ddbody">
@@ -391,9 +416,23 @@ li.prow .pact{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
       <button type="button" class="btn" id="exp">Export CSV (opens in Google Sheets)</button>
       <button type="button" class="btn" id="expj">Backup (JSON)</button>
       <button type="button" class="btn" id="imp">Import CSV or JSON</button>
+      <button type="button" class="btn" id="exo" hidden>Export this list…</button>
       <button type="button" class="btn" id="prn">Print / save as PDF</button>
     </div>
     <input type="file" id="impfile" accept=".csv,.json,text/csv,application/json,text/plain" hidden>
+  </div></details>
+  <details class="dd" id="dd-share"><summary>Share my list (read-only link)</summary><div class="ddbody">
+    <p class="note">Make a link for someone without an account. They never see gifts that are already bought (so nobody buys the same thing twice), never see who bought what, and never see surprise gifts. They cannot add or change anything, and you choose whether they can tick gifts off. Make one link per person so you can turn each one off on its own.</p>
+    <label for="sh-label">Who is it for?</label><input id="sh-label" maxlength="60" placeholder="Grandma" autocomplete="off">
+    <label for="sh-days">How long should it work?</label>
+    <select id="sh-days"><option value="1">1 day</option><option value="7" selected>7 days</option><option value="30">30 days</option><option value="90">90 days</option><option value="">No end date</option></select>
+    <label class="chkl"><input type="checkbox" id="sh-tick"> <span>Let them tick gifts off (they can mark what they bought)</span></label>
+    <p class="note" id="sh-ticknote">View only: they can look at your list but not change anything.</p>
+    <div class="row col"><button type="button" class="btn primary" id="sh-make">Make the link</button></div>
+    <div class="report" id="sh-new" hidden></div>
+    <h3>Your links</h3>
+    <ul id="sh-list"></ul>
+    <p class="note" id="sh-empty"></p>
   </div></details>
   <details class="dd" id="dd-account"><summary>Account</summary><div class="ddbody">
   <p class="note" id="e-now"></p>
@@ -528,8 +567,8 @@ li.prow .pact{display:flex;flex-direction:column;align-items:flex-end;gap:2px}
 const $ = id => document.getElementById(id);
 const CFG = window.GIFT_CONFIG || {};
 let sb = null, session = null, myId = '', myFull = '', me = '', groups = [], gf = '', people = [], person = '', items = [], filter = 'all', editing = null;
-let pendingJoin = '', pendingChat = '', pendingShare = null;
-try { const h0 = location.hash.slice(1); person = /^(join|chat)=/i.test(h0) ? '' : decodeURIComponent(h0); } catch (e) {}
+let pendingJoin = '', pendingChat = '', pendingShare = null, viewToken = '';      // viewToken: someone opened a read-only link (#view=...)
+try { const h0 = location.hash.slice(1); person = /^(join|chat|view)=/i.test(h0) ? '' : decodeURIComponent(h0); } catch (e) {}
 try {      // a product page shared from the phone's browser arrives as ?url=...&text=...&title=... (the app's "share target")
   const q = new URLSearchParams(location.search);
   if (q.has('url') || q.has('text') || q.has('title')) {
@@ -541,6 +580,7 @@ try {      // a product page shared from the phone's browser arrives as ?url=...
 try {
   const h = location.hash.slice(1);
   if (/^join=/i.test(h)) { pendingJoin = decodeURIComponent(h.slice(5)).toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12); history.replaceState(null, '', location.pathname + location.search); }
+  else if (/^view=/i.test(h)) { viewToken = h.slice(5).replace(/[^0-9a-f]/gi, '').slice(0, 64).toLowerCase(); }
   else if (/^chat=/i.test(h)) { pendingChat = decodeURIComponent(h.slice(5)) || 'open'; history.replaceState(null, '', location.pathname + location.search); }
   if (pendingJoin) sessionStorage.setItem('giftJoin', pendingJoin); else pendingJoin = sessionStorage.getItem('giftJoin') || '';
 } catch (e) {}
@@ -731,6 +771,57 @@ async function afterSignIn() {
   if (pendingShare) handleShare();
   if (pendingChat) { const c = pendingChat; pendingChat = ''; openChatFor(c); }
 }
+/* ---- the read-only page people see with a link (no account needed) ---- */
+async function showSharedList(token) {
+  document.body.classList.add('sview'); $('sub').textContent = 'Read-only list'; $('list').innerHTML = '';
+  const note = $('sv-note'); note.hidden = false; note.textContent = 'Loading\u2026';
+  let r; try { r = await sb.rpc('get_shared_list', {p_token: token}); } catch (e) { r = {error: e}; }
+  $('sv-actions').hidden = false; $('sv-print').onclick = () => window.print(); $('sv-app').onclick = e => { e.preventDefault(); location.hash = ''; location.reload(); };
+  const d = r.data;
+  if (r.error || !d) { $('title').textContent = 'Gift list'; note.textContent = 'This link has expired, was turned off, or is not quite right. Ask the person for a new one.'; return; }
+  const items = (Array.isArray(d.gifts) ? d.gifts : []).map(g => ({id: g.id, kind: g.kind || 'single', parts: (Array.isArray(g.parts) ? g.parts : []).map(x => ({...partFromDb(x), part: x.part, mine: !!x.mine}))})).filter(i => i.parts.length);
+  const who = String(d.name || 'Someone'); $('title').textContent = who + '\u2019s gift list'; document.title = who + '\u2019s gift list'; $('ph-name').textContent = who + '\u2019s gift list'; $('ph-date').textContent = new Date().toLocaleDateString();
+  const end = d.expires_at ? new Date(d.expires_at) : null, canTick = !!d.can_tick;
+  note.textContent = (items.length ? items.length + (items.length === 1 ? ' gift still to buy. ' : ' gifts still to buy. ') : 'Nothing left to buy here. ') + 'Gifts that are already bought are not shown. '
+    + (d.owner_view ? 'You are the owner, so you see every gift and nothing can be ticked. ' : canTick ? 'Tick a gift once you have bought it so nobody else buys it too; it disappears from everyone\u2019s list after a refresh. You cannot change anything else. ' : 'You can look but not change anything. ')
+    + (end ? 'This link works until ' + end.toLocaleDateString(undefined, {year: 'numeric', month: 'long', day: 'numeric'}) + '.' : 'This link has no end date.');
+  const metaFor = (links) => {
+    const meta = document.createElement('div'); meta.className = 'meta';
+    links.forEach(pt => {
+      if (!pt.link && !pt.notes) return; if (meta.childNodes.length) meta.append(' | ');
+      if (pt.link) { if (isUrl(pt.link)) { const a = document.createElement('a'); a.href = pt.link; a.target = '_blank'; a.rel = 'noopener noreferrer nofollow'; let h = pt.link; try { h = new URL(pt.link).hostname.replace(/^www\./, ''); } catch (e) {} a.textContent = h; meta.append(a); } else meta.append(pt.link); }
+      if (pt.notes) meta.append((pt.link ? ' \u00b7 ' : '') + pt.notes);
+    });
+    return meta;
+  };
+  items.forEach(i => {
+    const li = document.createElement('li'), mid = document.createElement('div'); li.className = 'mine';
+    const right = document.createElement('div'); right.style.textAlign = 'right'; const pr = document.createElement('div'); pr.className = 'price'; pr.textContent = priceText(i); right.append(pr);
+    if (!canTick) {
+      const nm = document.createElement('span'); nm.className = 'name';
+      i.parts.forEach((pt, k) => { if (k) nm.append(' ', Object.assign(document.createElement('span'), {className: 'joinw', textContent: i.kind}), ' '); nm.append(pt.name); }); mid.append(nm);
+      const meta = metaFor(i.parts); if (meta.childNodes.length) mid.append(meta);
+    } else {      // each part has its own box; ticking one part of an "or" gift ticks them all
+      const boxes = [];
+      i.parts.forEach((pt, k) => {
+        if (k) mid.append(Object.assign(document.createElement('div'), {className: 'meta joinw', textContent: i.kind}));
+        const row = document.createElement('label'); row.className = 'svp'; const cb = document.createElement('input'); cb.type = 'checkbox'; cb.className = 'chk'; cb.checked = pt.mine || (i.kind === 'or' && i.parts.some(x => x.mine));
+        const nm = document.createElement('span'); nm.className = 'name'; nm.textContent = pt.name; row.append(cb, nm); mid.append(row); boxes.push(cb);
+        const meta = metaFor([pt]); if (meta.childNodes.length) mid.append(meta);
+        const paint = () => li.classList.toggle('done', boxes.length === i.parts.length && boxes.every(x => x.checked)); setTimeout(paint, 0);
+        cb.onchange = async () => {
+          const on = cb.checked; boxes.forEach(x => { x.disabled = true; });
+          let r; try { r = await sb.rpc('share_tick', {p_token: token, p_gift: i.id, p_part: pt.part, p_on: on}); } catch (e) { r = {error: e}; }
+          boxes.forEach(x => { x.disabled = false; });
+          if (r.error) { cb.checked = !on; toast(r.error.message || 'That did not work. Try again.'); }
+          else if (i.kind === 'or') boxes.forEach(x => { x.checked = on; });
+          paint(); if (!r.error) toast(on ? 'Ticked off. Thank you!' : 'Un-ticked.');
+        };
+      });
+    }
+    li.append(mid, right); $('list').append(li);
+  });
+}
 function isServiceKey(k) {
   if (/^sb_secret_/.test(k)) return true;
   try { return JSON.parse(atob(k.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).role === 'service_role'; } catch (e) { return false; }
@@ -740,6 +831,7 @@ function init() {
   if (!CFG.SUPABASE_URL || !CFG.SUPABASE_KEY) { $('sub').textContent = 'Add your Supabase URL and publishable key to config.js to connect the site.'; return; }
   if (isServiceKey(CFG.SUPABASE_KEY)) { $('sub').textContent = 'config.js contains a secret key. Remove it and use the publishable key instead.'; return; }
   sb = supabase.createClient(CFG.SUPABASE_URL, CFG.SUPABASE_KEY);
+  if (viewToken) { showSharedList(viewToken); return; }                  // a read-only link: no sign-in, nothing else of the app
   sb.auth.onAuthStateChange((ev, s) => {
     session = s;
     if (bulkOut) return;                                              // busy logging out of every account
@@ -894,6 +986,7 @@ function render() {
   });
   const pid = byName[person.toLowerCase()], ph = $('phead'); ph.innerHTML = '';
   if (person) { ph.append(avatarEl(pid, person, 56)); const w = document.createElement('div'), b = document.createElement('b'); b.textContent = mine ? person + ' (you)' : person; w.append(b); const bd = bday[pid]; if (bd) { const sm = document.createElement('small'); sm.textContent = 'Birthday: ' + MONTHS[bd.m - 1] + ' ' + bd.d; w.append(sm); } ph.append(w); }
+  if (person) { const w2 = ph.lastElementChild; if (w2) { const sm2 = document.createElement('small'); sm2.append(mine ? lnk('Share a read-only link', () => { $('setdlg').showModal(); $('dd-share').open = true; }) : lnk('Export this list', () => openExport(person))); w2.append(sm2); } }
   renderCountdown();
   setTitle();
   $('sub').textContent = !person ? '' : mine ? 'Your list. For the surprise, you can\u2019t see what has been bought.' : 'Tick what you\u2019ve bought for ' + person + '. Use Add surprise gift for anything not on their list; ' + person + ' won\u2019t see it.';
@@ -1184,6 +1277,7 @@ function renderGroups(force) {
       const b2 = bday[x.id]; if (b2) info.append(Object.assign(document.createElement('small'), {textContent: 'Birthday: ' + MONTHS[b2.m - 1] + ' ' + b2.d}));
       const acts = document.createElement('div'); acts.className = 'pact';
       acts.append(lnk(x.id === myId ? 'My list' : 'View list', () => { $('gdlg').close(); pick(x.id === myId ? me : (names[x.id] || x.name)); }));
+      if (x.id !== myId) acts.append(lnk('Export list', () => { $('gdlg').close(); openExport(names[x.id] || x.name); }));
       if (g.owner && x.id !== myId) acts.append(lnk('Remove', () => confirm('Remove ' + label(x) + '?') && act(() => sb.rpc('remove_member', {p_group: g.id, p_profile: x.id}), 'Member removed')));
       li.append(avatarEl(x.id, x.name, 38), info, acts); ul.append(li);
     });
@@ -1223,7 +1317,7 @@ function fillAccount() {
 }
 $('b-m').append(new Option('Month', '')); MONTHS.forEach((n, k) => $('b-m').append(new Option(n, k + 1)));
 $('b-d').append(new Option('Day', '')); for (let k = 1; k <= 31; k++) $('b-d').append(new Option(k, k));
-$('settingsBtn').onclick = () => { setMenu(false); $('setdlg').showModal(); };
+$('settingsBtn').onclick = () => { setMenu(false); $('exo').hidden = !person || isMine(); $('exo').textContent = 'Export ' + person + '\u2019s list\u2026'; $('setdlg').showModal(); };
 $('setclose').onclick = () => $('setdlg').close();
 $('dd-account').addEventListener('toggle', () => { if ($('dd-account').open) fillAccount(); });
 async function saveBirthday(m, d) {
@@ -1321,9 +1415,10 @@ function parseCSV(text) {
 }
 function vet(raws) {      // checks every row the same way, whether it came from a CSV or a JSON backup
   const have = new Set((lists[me] || []).filter(i => !i.by).map(i => (i.name + '|' + i.link).toLowerCase())), good = [], skipped = [];
-  let dupes = 0;
+  let dupes = 0, crossed = 0;
   raws.forEach((r, ix) => {
-    const name = String(r.name == null ? '' : r.name).trim(), link = String(r.link == null ? '' : r.link).trim(), notes = String(r.notes == null ? '' : r.notes).trim();
+    const name = String(r.name == null ? '' : r.name).replace(/\u0336/g, '').trim(), link = String(r.link == null ? '' : r.link).trim(), notes = String(r.notes == null ? '' : r.notes).replace(/\u0336/g, '').trim();
+    if (/^(yes|y|true|x|bought)$/i.test(String(r.bought == null ? '' : r.bought).trim())) { crossed++; return; }      // crossed off in the file: already bought, so not added again
     const pr = String(r.price == null ? '' : r.price).replace(/[$,\s]/g, ''), price = pr === '' ? null : Number(pr);
     if (!name || name.charAt(0) === '~') return;
     if (name.length > 200 || link.length > 1000 || notes.length > 1000 || (price !== null && !(price >= 0 && price < 1e8))) { skipped.push('Row ' + (ix + 1) + ': ' + name.slice(0, 40)); return; }
@@ -1338,10 +1433,10 @@ function vet(raws) {      // checks every row the same way, whether it came from
     if (others.length) Object.assign(g, dbParts(kd, [{name, price: price || 0, link: fixLink(link), notes}, ...others]));
     good.push(g);
   });
-  return {good, dupes, skipped};
+  return {good, dupes, skipped, crossed};
 }
 function readGifts(text) {
-  const rows = parseCSV(text), H = {name: /^(gift names?|gifts?|name|item|title)$/i, price: /^(approx\.? ?price|price|cost)$/i, link: /^(links?|url|urls|website)$/i, notes: /^(notes?|description|comments?)$/i, kind: /^(type|kind)$/i};
+  const rows = parseCSV(text), H = {name: /^(gift names?|gifts?|name|item|title)$/i, price: /^(approx\.? ?price|price|cost)$/i, link: /^(links?|url|urls|website)$/i, notes: /^(notes?|description|comments?)$/i, kind: /^(type|kind)$/i, bought: /^bought$/i};
   for (let n = 2; n <= MAXP; n++) { H['n' + n] = new RegExp('^gift ' + n + ' names?$', 'i'); H['p' + n] = new RegExp('^gift ' + n + ' price$', 'i'); H['l' + n] = new RegExp('^gift ' + n + ' links?$', 'i'); H['t' + n] = new RegExp('^gift ' + n + ' notes?$', 'i'); }
   let col = {name: 0, price: 1, link: 2, notes: 3}, start = 0;
   for (let k = 0; k < Math.min(rows.length, 5); k++) {
@@ -1349,7 +1444,7 @@ function readGifts(text) {
     if (m.name !== undefined) { col = m; start = k + 1; break; }
   }
   const cell = (r, k) => k === undefined ? '' : unsafeCell(r[k] === undefined ? '' : r[k]);
-  return vet(rows.slice(start).map(r => ({name: cell(r, col.name), price: cell(r, col.price), link: cell(r, col.link), notes: cell(r, col.notes), kind: cell(r, col.kind), others: Array.from({length: MAXP - 1}, (_, k) => ({name: cell(r, col['n' + (k + 2)]), price: cell(r, col['p' + (k + 2)]), link: cell(r, col['l' + (k + 2)]), notes: cell(r, col['t' + (k + 2)])})).filter(o => o.name)})));
+  return vet(rows.slice(start).map(r => ({name: cell(r, col.name), price: cell(r, col.price), link: cell(r, col.link), notes: cell(r, col.notes), kind: cell(r, col.kind), bought: cell(r, col.bought), others: Array.from({length: MAXP - 1}, (_, k) => ({name: cell(r, col['n' + (k + 2)]), price: cell(r, col['p' + (k + 2)]), link: cell(r, col['l' + (k + 2)]), notes: cell(r, col['t' + (k + 2)])})).filter(o => o.name)})));
 }
 function readJson(text) {
   let data; try { data = JSON.parse(text); } catch (e) { return {good: [], dupes: 0, skipped: ['That file is not valid JSON']}; }
@@ -1363,11 +1458,11 @@ $('impfile').onchange = async () => {
   const f = $('impfile').files[0]; $('impfile').value = ''; if (!f) return;
   if (f.size > 1e6) return toast('That file is too big (1 MB maximum).');
   const mineN = ((await myGifts()) || []).length;
-  const txt = await f.text(), {good, dupes, skipped} = (/\.json$/i.test(f.name) || /^\s*[\[{]/.test(txt)) ? readJson(txt) : readGifts(txt);
+  const txt = await f.text(), {good, dupes, skipped, crossed = 0} = (/\.json$/i.test(f.name) || /^\s*[\[{]/.test(txt)) ? readJson(txt) : readGifts(txt);
   if (mineN + good.length > 1000) return toast('That would go over the 1,000 gift limit.');
   if (good.length > 500) return toast('Please import 500 gifts or fewer at a time.');
   pending = good;
-  $('i-sum').textContent = good.length + ' gift(s) ready to import. ' + dupes + ' duplicate(s) and ' + skipped.length + ' problem row(s) will be skipped.';
+  $('i-sum').textContent = good.length + ' gift(s) ready to import. ' + dupes + ' duplicate(s) and ' + skipped.length + ' problem row(s) will be skipped.' + (crossed ? ' ' + crossed + ' crossed-off (bought) gift(s) are left out.' : '');
   $('i-prev').innerHTML = ''; good.slice(0, 8).forEach(g => { const li = document.createElement('li'); li.textContent = g.name + (g.name2 ? ' ' + g.kind + ' ' + [g.name2].concat((g.more || []).map(m => m.name)).join(' ' + g.kind + ' ') : '') + (g.price ? ' (' + money(g.price) + ')' : ''); $('i-prev').append(li); });
   skipped.slice(0, 3).forEach(t => { const li = document.createElement('li'); li.textContent = 'Skipped: ' + t; $('i-prev').append(li); });
   $('i-go').disabled = !good.length; $('i-go').textContent = good.length ? 'Import ' + good.length : 'Nothing to import'; $('idlg').showModal();
@@ -1919,6 +2014,71 @@ if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) window.
 let installEv = null;
 window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEv = e; $('installBtn').hidden = false; });
 window.addEventListener('appinstalled', () => { installEv = null; $('installBtn').hidden = true; });
+/* ---- Settings > Share my list (read-only links) ---- */
+const shareUrl = tok => location.origin + location.pathname + '#view=' + tok;
+async function copyText(t) { try { await navigator.clipboard.writeText(t); toast('Link copied'); } catch (e) { window.prompt('Copy this link:', t); } }
+async function shareLink(url, label) { if (navigator.share) { try { await navigator.share({title: 'My gift list', text: 'Here is my gift list (read-only).', url}); } catch (e) {} } else copyText(url); }
+async function loadShares() {
+  const box = $('sh-list'); box.innerHTML = ''; $('sh-empty').textContent = '';
+  let r; try { r = await sb.from('list_shares').select('id,label,token,created_at,expires_at,revoked_at,views,can_tick').order('created_at', {ascending: false}).limit(50); } catch (e) { r = {error: e}; }
+  if (r.error) { $('sh-empty').textContent = /list_shares|relation|schema/i.test(r.error.message || '') ? 'Read-only links need the newest database update (see SETUP.md).' : errMsg(r.error); return; }
+  if (!r.data.length) { $('sh-empty').textContent = 'No links yet.'; return; }
+  r.data.forEach(x => {
+    const now = Date.now(), live = !x.revoked_at && (!x.expires_at || new Date(x.expires_at).getTime() > now);
+    const status = x.revoked_at ? 'turned off' : live ? (x.expires_at ? 'works until ' + new Date(x.expires_at).toLocaleDateString() : 'no end date') : 'expired';
+    const li = document.createElement('li'); if (!live) li.className = 'dim';
+    const d = document.createElement('div'); d.append(Object.assign(document.createElement('b'), {textContent: x.label}), Object.assign(document.createElement('small'), {textContent: ' ' + status + ' \u00b7 ' + (x.can_tick ? 'can tick off' : 'view only') + ' \u00b7 ' + plural(x.views || 0, 'visit')}));
+    const acts = document.createElement('div'); acts.className = 'pact';
+    if (live) {
+      acts.append(lnk('Copy link', () => copyText(shareUrl(x.token))));
+      if (navigator.share) acts.append(lnk('Share', () => shareLink(shareUrl(x.token), x.label)));
+      acts.append(lnk('Turn off', async () => { if (!confirm('Turn off the link for ' + x.label + '? It stops working at once.')) return; const rr = await track(sb.rpc('revoke_list_share', {p_id: x.id})); if (rr.error) return toast(errMsg(rr.error)); toast('Link turned off'); loadShares(); }));
+    }
+    li.append(d, acts); box.append(li);
+  });
+}
+$('sh-tick').onchange = () => { $('sh-ticknote').textContent = $('sh-tick').checked ? 'They can tick gifts off once bought. A ticked gift disappears for everyone else with a link, and your group sees it as bought. You never see ticks.' : 'View only: they can look at your list but not change anything.'; };
+$('sh-make').onclick = async () => {
+  const label = $('sh-label').value.trim(); if (!label) { $('sh-label').focus(); return toast('Say who the link is for, for example Grandma.'); }
+  const days = $('sh-days').value === '' ? null : Number($('sh-days').value);
+  $('sh-make').disabled = true; const r = await track(sb.rpc('create_list_share', {p_label: label, p_days: days, p_can_tick: $('sh-tick').checked})); $('sh-make').disabled = false;
+  if (r.error) return toast(errMsg(r.error));
+  const row = Array.isArray(r.data) ? r.data[0] : r.data, url = shareUrl(row.token), box = $('sh-new'); box.hidden = false; box.innerHTML = '';
+  const t = document.createElement('div'); t.textContent = 'Link for ' + label + ($('sh-tick').checked ? ' (can tick off)' : ' (view only)') + (row.expires_at ? ' (works until ' + new Date(row.expires_at).toLocaleDateString() + ')' : ' (no end date)') + ':';
+  const inp = document.createElement('input'); inp.readOnly = true; inp.value = url; inp.setAttribute('aria-label', 'Read-only link'); inp.onfocus = () => inp.select();
+  const row2 = document.createElement('div'); row2.className = 'row'; const c = Object.assign(document.createElement('button'), {type: 'button', className: 'btn primary', textContent: 'Copy link'}); c.onclick = () => copyText(url); row2.append(c);
+  if (navigator.share) { const sb2 = Object.assign(document.createElement('button'), {type: 'button', className: 'btn', textContent: 'Share\u2026'}); sb2.onclick = () => shareLink(url, label); row2.append(sb2); }
+  box.append(t, inp, row2); $('sh-label').value = ''; $('sh-tick').checked = false; $('sh-tick').onchange(); loadShares();
+};
+$('dd-share').addEventListener('toggle', () => { if ($('dd-share').open) loadShares(); });
+
+/* ---- export someone else's list, with options ---- */
+let exTarget = '';
+function openExport(label) {
+  exTarget = label; $('ex-title').textContent = 'Export ' + label + '\u2019s list';
+  $('ex-note').textContent = 'This makes a CSV file you can open in Google Sheets or Excel. You can see which gifts are bought; ' + label + ' cannot.';
+  $('exdlg').showModal();
+}
+const strike = t => Array.from(String(t)).map(c => c + '\u0336').join('');       // a line through every letter works in any spreadsheet
+$('ex-cancel').onclick = () => $('exdlg').close();
+$('ex-go').onclick = async () => {
+  const label = exTarget, mode = (document.querySelector('input[name=ex-bought]:checked') || {}).value || 'cross';
+  try { await track(loadList(label)); } catch (e) { return toast(errMsg(e)); }
+  const list = (lists[label] || []).filter(i => !(mode === 'leave' && i.bought));
+  const maxN = Math.max(2, ...list.map(i => partsOf(i).length));
+  const head = csvHead(maxN).concat('Bought');
+  const rows = [head.join(',')].concat(list.map(i => {
+    const ps = partsOf(i), some = bOf(i).some(Boolean), nm = (p, k) => mode === 'cross' && (i.kind === 'or' ? some : !!bOf(i)[k]) ? strike(p.name) : p.name;
+    const cells = [nm(ps[0], 0), ps[0].price ? ps[0].price.toFixed(2) : '', ps[0].link, ps[0].notes, ps.length > 1 ? i.kind : ''];
+    for (let k = 1; k < maxN; k++) { const x = ps[k]; cells.push(x ? nm(x, k) : '', x && x.price ? x.price.toFixed(2) : '', x ? x.link : '', x ? x.notes : ''); }
+    cells.push(i.bought ? 'Yes' : some ? 'Partly' : '');
+    return cells.map(safeCell).join(',');
+  }));
+  download('\ufeff' + rows.join('\r\n') + '\r\n', 'text/csv;charset=utf-8', 'gift-list-' + label.replace(/[^A-Za-z0-9._-]+/g, '-') + '-' + new Date().toISOString().slice(0, 10) + '.csv');
+  $('exdlg').close(); toast('Exported ' + (rows.length - 1) + ' gifts from ' + label + '\u2019s list.');
+};
+$('exo').onclick = () => { $('setdlg').close(); openExport(person); };
+
 /* ---- Settings > App icon ---- */
 const iconChoices = () => { const out = [{id: 'auto', name: 'Automatic'}]; THEMES.forEach(t => ['dark', 'light'].forEach(m => { if (m === 'light' && t.id === 'midnight') return; out.push({id: t.id + '-' + m, name: t.name + ' (' + m + ')', theme: t.id}); })); return out; };
 const standalone = () => !!(navigator.standalone || (window.matchMedia && matchMedia('(display-mode: standalone)').matches));

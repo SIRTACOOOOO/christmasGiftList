@@ -245,6 +245,51 @@ try {
   const gSur = randomUUID();
   await bob.c.from('gifts').insert({ id: gSur, owner_id: alice.id, name: 'Surprise A', kind: 'and', name2: 'Surprise B' });
   ok(rows(await bob.c.from('purchases').select('part').eq('gift_id', gSur)) === 2, 'a surprise "and" gift is ticked in both parts');
+
+  // --- read-only links (migration 0016) ---
+  const sh = await alice.c.rpc('create_list_share', { p_label: 'Grandma', p_days: 7 });
+  const tok = sh.data?.[0]?.token;
+  ok(!sh.error && /^[0-9a-f]{64}$/.test(tok || ''), 'the owner can make a read-only link (64 hex characters)');
+  const viewer = createClient(URL, PUB, { auth: { persistSession: false } });
+  const shared = await viewer.rpc('get_shared_list', { p_token: tok });
+  ok(!shared.error && shared.data && Array.isArray(shared.data.gifts) && typeof shared.data.name === 'string', 'someone without an account can open the list with the link');
+  ok(!shared.data.gifts.some((g) => g.name === 'Surprise A'), 'surprise gifts added by others are not shown');
+  ok(!JSON.stringify(shared.data).match(/bought|purchase/i), 'nothing about who bought what is shown');
+  ok((await viewer.rpc('get_shared_list', { p_token: 'x'.repeat(64) })).data === null, 'a wrong link shows nothing');
+  ok((await viewer.rpc('get_shared_list', { p_token: 'short' })).data === null, 'a malformed link shows nothing');
+  ok(rows(await viewer.from('list_shares').select('token')) === 0 || (await viewer.from('list_shares').select('token')).error, 'the links table cannot be read without signing in');
+  ok(rows(await bob.c.from('list_shares').select('token')) === 0, 'other people cannot see your links');
+  ok(rows(await alice.c.from('list_shares').select('token')) >= 1, 'you can see your own links');
+  ok((await viewer.rpc('create_list_share', { p_label: 'x', p_days: 1 })).error, 'making a link needs an account');
+  ok((await alice.c.rpc('create_list_share', { p_label: '  ', p_days: 1 })).error, 'a link needs a name');
+  ok((await alice.c.rpc('create_list_share', { p_label: 'Too long', p_days: 1000 })).error, 'a link cannot last more than 365 days');
+  await bob.c.rpc('revoke_list_share', { p_id: sh.data[0].id });
+  ok((await viewer.rpc('get_shared_list', { p_token: tok })).data !== null, 'someone else cannot turn off your link');
+  // --- ticking through links (migration 0017) ---
+  const gShare = randomUUID(), gShare2 = randomUUID();
+  await alice.c.from('gifts').insert({ id: gShare, owner_id: alice.id, name: 'Link lamp', price: 9 });
+  await alice.c.from('gifts').insert({ id: gShare2, owner_id: alice.id, name: 'Link pair A', kind: 'and', name2: 'Link pair B' });
+  const viewOnly = (await alice.c.rpc('create_list_share', { p_label: 'Looker', p_days: 1, p_can_tick: false })).data[0];
+  const ticker = (await alice.c.rpc('create_list_share', { p_label: 'Ticker', p_days: 1, p_can_tick: true })).data[0];
+  ok((await viewer.rpc('share_tick', { p_token: viewOnly.token, p_gift: gShare, p_part: 1, p_on: true })).error, 'a view-only link cannot tick');
+  ok(!(await viewer.rpc('share_tick', { p_token: ticker.token, p_gift: gShare, p_part: 1, p_on: true })).error, 'a link that can tick does tick, with no account');
+  const afterTick = (await viewer.rpc('get_shared_list', { p_token: ticker.token })).data;
+  const mineGift = afterTick.gifts.find((g) => g.id === gShare);
+  ok(mineGift && mineGift.parts[0].mine === true, 'the person who ticked still sees it (so they can undo)');
+  ok(!(await viewer.rpc('get_shared_list', { p_token: viewOnly.token })).data.gifts.some((g) => g.id === gShare), 'other link holders no longer see a bought gift');
+  ok(rows(await bob.c.from('purchases').select('part').eq('gift_id', gShare)) === 1, 'the group sees it as bought');
+  ok(rows(await alice.c.from('purchases').select('part').eq('gift_id', gShare)) === 0, 'the owner still cannot see any tick');
+  ok((await alice.c.rpc('get_shared_list', { p_token: viewOnly.token })).data.gifts.some((g) => g.id === gShare), 'the owner opening their own link sees every gift (nothing is hidden, so nothing is revealed)');
+  ok((await alice.c.rpc('share_tick', { p_token: ticker.token, p_gift: gShare2, p_part: 1, p_on: true })).error, 'the owner cannot tick on their own list through a link');
+  ok(!(await viewer.rpc('share_tick', { p_token: ticker.token, p_gift: gShare2, p_part: 2, p_on: true })).error, 'a part of an "and" gift can be ticked');
+  const parts2 = (await viewer.rpc('get_shared_list', { p_token: viewOnly.token })).data.gifts.find((g) => g.id === gShare2);
+  ok(parts2 && parts2.parts.length === 1 && parts2.parts[0].part === 1, 'the bought part is hidden, the other part is still shown');
+  ok((await viewer.rpc('share_tick', { p_token: ticker.token, p_gift: gShare, p_part: 1, p_on: true })).error, 'a gift cannot be ticked twice');
+  ok(!(await viewer.rpc('share_tick', { p_token: ticker.token, p_gift: gShare, p_part: 1, p_on: false })).error && rows(await bob.c.from('purchases').select('part').eq('gift_id', gShare)) === 0, 'the link can undo its own tick');
+  ok((await viewer.rpc('share_tick', { p_token: 'z'.repeat(64), p_gift: gShare, p_part: 1, p_on: true })).error, 'a wrong link cannot tick');
+  ok(!(await bob.c.from('purchases').insert({ gift_id: gShare, bought_by: bob.id, part: 1 })).error && (await viewer.rpc('share_tick', { p_token: ticker.token, p_gift: gShare, p_part: 1, p_on: false })).error === null && rows(await bob.c.from('purchases').select('part').eq('gift_id', gShare)) === 1, 'a link cannot undo a tick made by someone else');
+  await alice.c.rpc('revoke_list_share', { p_id: sh.data[0].id });
+  ok((await viewer.rpc('get_shared_list', { p_token: tok })).data === null, 'turning a link off stops it working at once');
   await bob.c.rpc('remove_push_subscription', { p_endpoint: ep });
   ok(rows(await bob.c.from('push_subscriptions').select('endpoint').eq('endpoint', ep)) === 0, 'a device can unsubscribe');
 

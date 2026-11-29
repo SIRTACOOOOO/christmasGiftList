@@ -26,6 +26,8 @@ In **SQL Editor → New query**, paste each file below **in this order** and cli
 13. `supabase/migrations/20261113000013_push_letter_avatar.sql` (run after 12; people without a picture get their coloured letter circle in notifications)
 14. `supabase/migrations/20261114000014_this_or_that.sql` (run after 13; "this or that" and "this and that" gifts)
 15. `supabase/migrations/20261115000015_more_parts.sql` (run after 14; up to six gifts in one "and" / "or" gift)
+16. `supabase/migrations/20261116000016_read_only_links.sql` (run after 15; read-only links for people without an account)
+17. `supabase/migrations/20261117000017_link_ticking.sql` (run after 16; links hide bought gifts, and can optionally let people tick gifts off)
 
 (Or with the Supabase CLI: `npx supabase link --project-ref YOUR-REF` then `npx supabase db push`.)
 
@@ -276,3 +278,24 @@ In **Add gift**, press **+ Add another gift**. A second gift block opens, and yo
 - The checkbox in the list only opens the preview, where the boxes live, so nothing is ticked by accident.
 - Run migration 14 first (two gifts in one) and migration 15 (three to six). Until then the app keeps working: without 14 only "separate gifts" is offered, and with only 14 an "and" or "or" gift can have two parts.
 - CSV export and import have a **Type** column and a column group (name, price, link, notes) for each extra gift: Gift 2, Gift 3, and so on. Old files without them still import. The JSON backup carries the same information.
+
+## 18. Read-only links, and exporting someone else's list
+
+**Read-only links** (Settings → *Share my list*, or "Share a read-only link" under your name on your list):
+
+- Make **one link per person** (name it, for example *Grandma*) and choose how long it works: 1, 7, 30 or 90 days, or no end date. Turn any link off whenever you like; it stops working at once.
+- Whoever opens the link sees your list without signing in. **Gifts that are already bought are not shown**, so nobody buys the same thing twice. For a gift made of several parts, only the parts still to buy are shown, and an "or" gift disappears once any choice is bought. They never see who bought what, and never see surprise gifts other people added for you.
+- **Let them tick gifts off** (a checkbox when you make the link, off by default):
+  - *Off:* view only. They cannot tick, add or change anything.
+  - *On:* they get a checkbox per gift (per part for multi-part gifts; ticking one choice of an "or" gift ticks them all). A ticked gift counts like anyone's: your group sees it as bought, it disappears for every other link holder, and you never see it. The person who ticked still sees it ticked, so they can undo it (until they refresh, then it is gone from their list too).
+  - They can only undo their own ticks. A link can tick at most 30 gifts a minute and 300 in total.
+- Links to shops open as normal. The link looks like `https://your-site/#view=...` followed by 64 random characters (about 244 bits, so it cannot be guessed). The part after `#` is never sent to any server, including when someone clicks a shop link. Anyone who has the link can forward it, so use a short time for people you don't know well.
+- **The owner is protected from spoilers on purpose:** if you open your own link while signed in, you see every gift and cannot tick, so you learn nothing about what is bought. (Someone determined to peek could open the link in a private window and notice which gifts are missing; the link only protects you as far as you want it to.)
+- Settings shows each link's visits and whether it can tick off.
+- Needs migrations 16 and 17. Until then the Share section says so.
+
+**Export someone else's list** (a group's people list → *Export list*, or *Export this list* under their name when you look at their list):
+
+- Choose what happens to gifts that are already bought: **cross them off** (the name is struck through and a *Bought* column says Yes, or Partly for an "and" gift with some parts bought), **leave them out**, or **show them like the others**.
+- This only works for other people's lists. On your own list nobody (including you) can see what has been bought, by design, so there is nothing to cross off.
+- Importing a file made this way leaves the crossed-off (bought) gifts out and cleans the strike-through marks.

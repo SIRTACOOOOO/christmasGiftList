@@ -16,6 +16,8 @@ Create wishlists, share them with groups, chat about gift ideas, organize Secret
 
 - Create and manage your own Christmas wishlist.
 - Press **+ Add another gift** to make one gift out of several: "this and that and that" (each ticked on its own), "this or that or that" (ticking one ticks all), or just several separate gifts added at once.
+- Make links for people without an account: one link per person, with an end date you choose, that you can turn off any time. They only see gifts still to buy, and you choose whether they can tick gifts off.
+- Export someone else's list from a group, with the bought gifts crossed off, left out, or shown normally.
 - Tick "Bought" inside the gift preview. The box in the list only opens the preview, so nothing is ticked by accident.
 - Add gifts with names, prices, website links, and notes. Enter the link first and the site offers to fill in the name and price.
 - Share a product page from your phone's browser straight into the app (installed app, see SETUP.md).
